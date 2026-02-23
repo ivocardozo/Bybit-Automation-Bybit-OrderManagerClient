@@ -1,0 +1,142 @@
+import React, { useState } from 'react';
+import { MessageSquare, QrCode, CheckCircle, Send, User, DollarSign, Tag, Info, Repeat, RefreshCcw } from 'lucide-react';
+import { motion } from 'framer-motion';
+
+const OrderCard = ({ order, onSendMessage, onSendQR, onReleaseCoin }) => {
+    const [message, setMessage] = useState('');
+    const [loading, setLoading] = useState({ msg: false, qr: false, release: false });
+    const [localStatus, setLocalStatus] = useState({
+        qrSent: order.qr_sent,
+        coinReleased: order.coin_released
+    });
+
+    // Sync with props if they change (optional but good for consistency)
+    React.useEffect(() => {
+        setLocalStatus({
+            qrSent: order.qr_sent,
+            coinReleased: order.coin_released
+        });
+    }, [order.qr_sent, order.coin_released]);
+
+    const handleAction = async (action, type) => {
+        setLoading(prev => ({ ...prev, [type]: true }));
+        try {
+            await action();
+            if (type === 'msg') setMessage('');
+            if (type === 'qr') setLocalStatus(prev => ({ ...prev, qrSent: true }));
+            if (type === 'release') setLocalStatus(prev => ({ ...prev, coinReleased: true }));
+        } catch (error) {
+            console.error(`Action ${type} failed:`, error);
+            alert(`Action failed: ${error.response?.data?.error || error.message}`);
+        } finally {
+            setLoading(prev => ({ ...prev, [type]: false }));
+        }
+    };
+
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden hover:border-slate-700 transition-all shadow-xl"
+        >
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-800 flex justify-between items-center bg-slate-800/30">
+                <div className="flex items-center gap-3">
+                    <div className="p-2 bg-green-500/10 rounded-lg text-green-400">
+                        <Repeat size={18} />
+                    </div>
+                    <div>
+                        <h4 className="font-bold text-white tracking-tight">#{order.bybit_order_id}</h4>
+                        <p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Buy Order</p>
+                    </div>
+                </div>
+                <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-yellow-500/10 text-yellow-500 border border-yellow-500/20">
+                    {order.status}
+                </span>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-6">
+                <div className="flex justify-between items-end">
+                    <div className="space-y-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1">
+                            <User size={10} /> Counterparty
+                        </span>
+                        <p className="font-semibold text-slate-200">{order.user_name}</p>
+                    </div>
+                    <div className="text-right space-y-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1 justify-end">
+                            <Tag size={10} /> Amount
+                        </span>
+                        <p className="text-2xl font-black text-white tracking-tighter">
+                            {order.amount} <small className="text-xs font-bold text-slate-500">{order.currency}</small>
+                        </p>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-slate-950 p-3 rounded-xl border border-slate-800/50">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase block mb-1">Token Qty</span>
+                        <span className="text-sm font-mono text-slate-300">{order.notify_token_quantity}</span>
+                    </div>
+                    <div className="bg-slate-950 p-3 rounded-xl border border-slate-800/50">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase block mb-1">Price</span>
+                        <span className="text-sm font-mono text-slate-300">{order.price}</span>
+                    </div>
+                </div>
+
+                {/* Message Input */}
+                <div className="relative">
+                    <input
+                        type="text"
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        placeholder="Send message to buyer..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-4 pr-12 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-yellow-500/20 focus:border-yellow-500/50 transition-all"
+                    />
+                    <button
+                        onClick={() => handleAction(() => onSendMessage(order.bybit_order_id, message), 'msg')}
+                        disabled={!message || loading.msg}
+                        className="absolute right-2 top-2 p-2 text-yellow-500 hover:text-yellow-400 disabled:text-slate-800 transition-colors"
+                    >
+                        {loading.msg ? (
+                            <RefreshCcw size={18} className="animate-spin" />
+                        ) : (
+                            <Send size={18} />
+                        )}
+                    </button>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="grid grid-cols-2 gap-3">
+                    <button
+                        onClick={() => handleAction(() => onSendQR(order.bybit_order_id), 'qr')}
+                        disabled={loading.qr || localStatus.qrSent}
+                        className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300 py-3 rounded-xl text-sm font-bold transition-all active:scale-95 disabled:opacity-50"
+                    >
+                        {loading.qr ? (
+                            <RefreshCcw size={16} className="animate-spin text-slate-500" />
+                        ) : (
+                            <QrCode size={18} />
+                        )}
+                        Send QR
+                    </button>
+                    <button
+                        onClick={() => handleAction(() => onReleaseCoin(order.bybit_order_id), 'release')}
+                        disabled={loading.release || localStatus.coinReleased}
+                        className="flex items-center justify-center gap-2 bg-yellow-500 hover:bg-yellow-400 text-slate-950 py-3 rounded-xl text-sm font-black transition-all active:scale-95 disabled:opacity-50 shadow-lg shadow-yellow-500/10"
+                    >
+                        {loading.release ? (
+                            <RefreshCcw size={16} className="animate-spin text-slate-900/50" />
+                        ) : (
+                            <CheckCircle size={18} />
+                        )}
+                        Release
+                    </button>
+                </div>
+            </div>
+        </motion.div>
+    );
+};
+
+export default OrderCard;
