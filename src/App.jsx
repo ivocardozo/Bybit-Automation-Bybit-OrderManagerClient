@@ -202,7 +202,8 @@ const OrdersGrid = ({ orders }) => {
 
   const filteredOrders = orders.filter(order =>
     order.bybit_order_id.toString().includes(searchTerm) ||
-    order.user_name?.toLowerCase().includes(searchTerm.toLowerCase())
+    order.user_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    order.buyer_real_name?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -227,6 +228,7 @@ const OrdersGrid = ({ orders }) => {
                 order={order}
                 onSendMessage={orderService.sendMessage}
                 onSendQR={orderService.sendQR}
+                onValidatePayment={orderService.validatePayment}
                 onReleaseCoin={orderService.releaseCoin}
               />
             ))}
@@ -249,7 +251,7 @@ const OrderCardListItem = ({ order }) => (
       </div>
       <div>
         <p className="font-bold text-sm text-white">{order.amount} {order.currency}</p>
-        <p className="text-xs text-slate-500">{order.user_name} • {order.bybit_order_id}</p>
+        <p className="text-xs text-slate-500">{order.buyer_real_name || order.user_name} • {order.bybit_order_id}</p>
       </div>
     </div>
     <div className="flex items-center gap-3">

@@ -2,21 +2,23 @@ import React, { useState } from 'react';
 import { MessageSquare, QrCode, CheckCircle, Send, User, DollarSign, Tag, Info, Repeat, RefreshCcw } from 'lucide-react';
 import { motion } from 'framer-motion';
 
-const OrderCard = ({ order, onSendMessage, onSendQR, onReleaseCoin }) => {
+const OrderCard = ({ order, onSendMessage, onSendQR, onValidatePayment, onReleaseCoin }) => {
     const [message, setMessage] = useState('');
-    const [loading, setLoading] = useState({ msg: false, qr: false, release: false });
+    const [loading, setLoading] = useState({ msg: false, qr: false, release: false, paid: false });
     const [localStatus, setLocalStatus] = useState({
         qrSent: order.qr_sent,
-        coinReleased: order.coin_released
+        coinReleased: order.coin_released,
+        paid: order.validate_payment
     });
 
     // Sync with props if they change (optional but good for consistency)
     React.useEffect(() => {
         setLocalStatus({
             qrSent: order.qr_sent,
-            coinReleased: order.coin_released
+            coinReleased: order.coin_released,
+            paid: order.validate_payment
         });
-    }, [order.qr_sent, order.coin_released]);
+    }, [order.qr_sent, order.coin_released, order.validate_payment]);
 
     const handleAction = async (action, type) => {
         setLoading(prev => ({ ...prev, [type]: true }));
@@ -25,6 +27,7 @@ const OrderCard = ({ order, onSendMessage, onSendQR, onReleaseCoin }) => {
             if (type === 'msg') setMessage('');
             if (type === 'qr') setLocalStatus(prev => ({ ...prev, qrSent: true }));
             if (type === 'release') setLocalStatus(prev => ({ ...prev, coinReleased: true }));
+            if (type === 'paid') setLocalStatus(prev => ({ ...prev, paid: true }));
         } catch (error) {
             console.error(`Action ${type} failed:`, error);
             alert(`Action failed: ${error.response?.data?.error || error.message}`);
@@ -46,8 +49,9 @@ const OrderCard = ({ order, onSendMessage, onSendQR, onReleaseCoin }) => {
                         <Repeat size={18} />
                     </div>
                     <div>
-                        <h4 className="font-bold text-white tracking-tight">#{order.bybit_order_id}</h4>
-                        <p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Buy Order</p>
+                        <p className="text-[10px] text-yellow-500/80 uppercase font-black tracking-[0.2em] mb-0.5">{order.buyer_real_name || order.user_name || 'Unknown'}</p>
+                        <h4 className="font-bold text-white tracking-tight text-sm">#{order.bybit_order_id}</h4>
+                        <p className="text-[9px] text-slate-500 uppercase font-bold tracking-widest mt-0.5">Buy Order</p>
                     </div>
                 </div>
                 <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-yellow-500/10 text-yellow-500 border border-yellow-500/20">
@@ -62,7 +66,7 @@ const OrderCard = ({ order, onSendMessage, onSendQR, onReleaseCoin }) => {
                         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1">
                             <User size={10} /> Counterparty
                         </span>
-                        <p className="font-semibold text-slate-200">{order.user_name}</p>
+                        <p className="font-semibold text-slate-200">{order.buyer_real_name || order.user_name}</p>
                     </div>
                     <div className="text-right space-y-1">
                         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1 justify-end">
@@ -108,11 +112,11 @@ const OrderCard = ({ order, onSendMessage, onSendQR, onReleaseCoin }) => {
                 </div>
 
                 {/* Action Buttons */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-3 gap-3">
                     <button
                         onClick={() => handleAction(() => onSendQR(order.bybit_order_id), 'qr')}
                         disabled={loading.qr || localStatus.qrSent}
-                        className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300 py-3 rounded-xl text-sm font-bold transition-all active:scale-95 disabled:opacity-50"
+                        className="flex flex-col items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-3 rounded-xl text-xs font-bold transition-all active:scale-95 disabled:opacity-50"
                     >
                         {loading.qr ? (
                             <RefreshCcw size={16} className="animate-spin text-slate-500" />
@@ -122,9 +126,21 @@ const OrderCard = ({ order, onSendMessage, onSendQR, onReleaseCoin }) => {
                         Send QR
                     </button>
                     <button
+                        onClick={() => handleAction(() => onValidatePayment(order.bybit_order_id, true), 'paid')}
+                        disabled={loading.paid || localStatus.paid}
+                        className="flex flex-col items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-3 rounded-xl text-xs font-bold transition-all active:scale-95 disabled:opacity-50"
+                    >
+                        {loading.paid ? (
+                            <RefreshCcw size={16} className="animate-spin text-slate-500" />
+                        ) : (
+                            <DollarSign size={18} />
+                        )}
+                        Paid
+                    </button>
+                    <button
                         onClick={() => handleAction(() => onReleaseCoin(order.bybit_order_id), 'release')}
-                        disabled={loading.release || localStatus.coinReleased}
-                        className="flex items-center justify-center gap-2 bg-yellow-500 hover:bg-yellow-400 text-slate-950 py-3 rounded-xl text-sm font-black transition-all active:scale-95 disabled:opacity-50 shadow-lg shadow-yellow-500/10"
+                        disabled={loading.release || localStatus.coinReleased || !localStatus.paid}
+                        className="flex flex-col items-center justify-center gap-1 bg-yellow-500 hover:bg-yellow-400 text-slate-950 py-3 rounded-xl text-xs font-black transition-all active:scale-95 disabled:opacity-50 shadow-lg shadow-yellow-500/10"
                     >
                         {loading.release ? (
                             <RefreshCcw size={16} className="animate-spin text-slate-900/50" />
